@@ -1,0 +1,66 @@
+dn: ${LDAP_BASE_DN}
+objectClass: dcObject
+objectClass: organization
+dc: ${LDAP_DC}
+o: ${LDAP_ORGANIZATION}
+
+dn: ou=people,${LDAP_BASE_DN}
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,${LDAP_BASE_DN}
+objectClass: organizationalUnit
+ou: groups
+
+dn: ou=services,${LDAP_BASE_DN}
+objectClass: organizationalUnit
+ou: services
+
+dn: ou=policies,${LDAP_BASE_DN}
+objectClass: organizationalUnit
+ou: policies
+
+dn: cn=keycloak,ou=services,${LDAP_BASE_DN}
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: keycloak
+description: Identity provider federation account
+userPassword: ${KEYCLOAK_HASH}
+pwdPolicySubentry: cn=services,ou=policies,${LDAP_BASE_DN}
+
+dn: cn=console,ou=services,${LDAP_BASE_DN}
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: console
+description: Administration API account
+userPassword: ${CONSOLE_HASH}
+pwdPolicySubentry: cn=services,ou=policies,${LDAP_BASE_DN}
+
+# Applies to every person, including when an application binds to LDAP directly.
+dn: cn=default,ou=policies,${LDAP_BASE_DN}
+objectClass: organizationalRole
+objectClass: pwdPolicy
+cn: default
+pwdAttribute: userPassword
+pwdMinLength: 12
+pwdCheckQuality: 2
+pwdInHistory: 5
+pwdLockout: TRUE
+pwdMaxFailure: 10
+pwdLockoutDuration: 900
+pwdFailureCountInterval: 900
+pwdMustChange: FALSE
+pwdAllowUserChange: TRUE
+pwdSafeModify: FALSE
+
+# Service accounts use long random secrets and must not be lockable by failed binds,
+# otherwise anyone who can reach the directory could take single sign-on down.
+dn: cn=services,ou=policies,${LDAP_BASE_DN}
+objectClass: organizationalRole
+objectClass: pwdPolicy
+cn: services
+pwdAttribute: userPassword
+pwdMinLength: 32
+pwdCheckQuality: 2
+pwdLockout: FALSE
+pwdAllowUserChange: FALSE

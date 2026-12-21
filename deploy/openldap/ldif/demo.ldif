@@ -1,0 +1,209 @@
+dn: uid=amina.haddad,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: amina.haddad
+cn: Amina Haddad
+givenName: Amina
+sn: Haddad
+mail: amina.haddad@example.org
+title: Chief Information Officer
+departmentNumber: Executive
+employeeNumber: 1001
+userPassword: ${DEMO_HASH}
+
+dn: uid=karim.benali,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: karim.benali
+cn: Karim Benali
+givenName: Karim
+sn: Benali
+mail: karim.benali@example.org
+title: IT Operations Lead
+departmentNumber: IT
+employeeNumber: 1002
+userPassword: ${DEMO_HASH}
+
+dn: uid=lina.moreau,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: lina.moreau
+cn: Lina Moreau
+givenName: Lina
+sn: Moreau
+mail: lina.moreau@example.org
+title: Service Desk Analyst
+departmentNumber: IT
+employeeNumber: 1003
+userPassword: ${DEMO_HASH}
+
+dn: uid=omar.saidi,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: omar.saidi
+cn: Omar Saidi
+givenName: Omar
+sn: Saidi
+mail: omar.saidi@example.org
+title: Security Auditor
+departmentNumber: Risk
+employeeNumber: 1004
+userPassword: ${DEMO_HASH}
+
+dn: uid=sofia.rossi,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: sofia.rossi
+cn: Sofia Rossi
+givenName: Sofia
+sn: Rossi
+mail: sofia.rossi@example.org
+title: HR Manager
+departmentNumber: Human Resources
+employeeNumber: 1005
+userPassword: ${DEMO_HASH}
+
+dn: uid=yanis.cherif,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: yanis.cherif
+cn: Yanis Cherif
+givenName: Yanis
+sn: Cherif
+mail: yanis.cherif@example.org
+title: HR Generalist
+departmentNumber: Human Resources
+employeeNumber: 1006
+userPassword: ${DEMO_HASH}
+
+dn: uid=elena.petrova,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: elena.petrova
+cn: Elena Petrova
+givenName: Elena
+sn: Petrova
+mail: elena.petrova@example.org
+title: Finance Director
+departmentNumber: Finance
+employeeNumber: 1007
+userPassword: ${DEMO_HASH}
+
+dn: uid=mehdi.amrani,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: mehdi.amrani
+cn: Mehdi Amrani
+givenName: Mehdi
+sn: Amrani
+mail: mehdi.amrani@example.org
+title: Accountant
+departmentNumber: Finance
+employeeNumber: 1008
+userPassword: ${DEMO_HASH}
+
+dn: uid=nora.lind,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: nora.lind
+cn: Nora Lind
+givenName: Nora
+sn: Lind
+mail: nora.lind@example.org
+title: Engineering Manager
+departmentNumber: Engineering
+employeeNumber: 1009
+userPassword: ${DEMO_HASH}
+
+dn: uid=david.okafor,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: david.okafor
+cn: David Okafor
+givenName: David
+sn: Okafor
+mail: david.okafor@example.org
+title: Backend Engineer
+departmentNumber: Engineering
+employeeNumber: 1010
+userPassword: ${DEMO_HASH}
+
+dn: uid=ines.garcia,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: ines.garcia
+cn: Ines Garcia
+givenName: Ines
+sn: Garcia
+mail: ines.garcia@example.org
+title: Frontend Engineer
+departmentNumber: Engineering
+employeeNumber: 1011
+userPassword: ${DEMO_HASH}
+
+dn: uid=tom.weber,ou=people,${LDAP_BASE_DN}
+objectClass: inetOrgPerson
+uid: tom.weber
+cn: Tom Weber
+givenName: Tom
+sn: Weber
+mail: tom.weber@example.org
+title: Site Reliability Engineer
+departmentNumber: Engineering
+employeeNumber: 1012
+userPassword: ${DEMO_HASH}
+
+dn: cn=executive,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: executive
+description: Leadership team
+member: uid=amina.haddad,ou=people,${LDAP_BASE_DN}
+
+dn: cn=it,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: it
+description: Information technology
+member: cn=service-desk,ou=groups,${LDAP_BASE_DN}
+member: cn=iam-operators,ou=groups,${LDAP_BASE_DN}
+
+dn: cn=service-desk,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: service-desk
+description: First-line user support
+member: uid=lina.moreau,ou=people,${LDAP_BASE_DN}
+
+dn: cn=iam-operators,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: iam-operators
+description: Operate the identity platform
+member: uid=karim.benali,ou=people,${LDAP_BASE_DN}
+
+dn: cn=risk,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: risk
+description: Risk and compliance
+member: uid=omar.saidi,ou=people,${LDAP_BASE_DN}
+
+dn: cn=human-resources,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: human-resources
+description: People operations
+member: uid=sofia.rossi,ou=people,${LDAP_BASE_DN}
+member: uid=yanis.cherif,ou=people,${LDAP_BASE_DN}
+
+dn: cn=finance,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: finance
+description: Finance and accounting
+member: uid=mehdi.amrani,ou=people,${LDAP_BASE_DN}
+member: cn=finance-approvers,ou=groups,${LDAP_BASE_DN}
+
+dn: cn=finance-approvers,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: finance-approvers
+description: May approve expenses
+member: uid=elena.petrova,ou=people,${LDAP_BASE_DN}
+
+dn: cn=engineering,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: engineering
+description: Product engineering
+member: uid=nora.lind,ou=people,${LDAP_BASE_DN}
+member: uid=david.okafor,ou=people,${LDAP_BASE_DN}
+member: uid=ines.garcia,ou=people,${LDAP_BASE_DN}
+member: cn=platform,ou=groups,${LDAP_BASE_DN}
+
+dn: cn=platform,ou=groups,${LDAP_BASE_DN}
+objectClass: groupOfNames
+cn: platform
+description: Infrastructure and reliability
+member: uid=tom.weber,ou=people,${LDAP_BASE_DN}

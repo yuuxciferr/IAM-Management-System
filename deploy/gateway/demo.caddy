@@ -1,0 +1,11 @@
+https://expenses.{$IAM_DOMAIN}:8443 {
+	import tls
+	import common
+	reverse_proxy expenses:3000
+}
+
+https://mail.{$IAM_DOMAIN}:8443 {
+	import tls
+	import common
+	reverse_proxy mailpit:8025
+}

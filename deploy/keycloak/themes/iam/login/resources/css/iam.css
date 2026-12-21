@@ -1,0 +1,37 @@
+/* Brings the sign-in pages in line with the console. Only colours and type change, so upstream
+   template and accessibility fixes keep applying. */
+:root {
+  --iam-background: #f1f4f2;
+  --iam-ink: #17211f;
+  --iam-accent: #1f5f5b;
+  --iam-accent-strong: #174a47;
+  --keycloak-card-top-color: var(--iam-accent);
+  --pf-v5-global--primary-color--100: var(--iam-accent);
+  --pf-v5-global--primary-color--200: var(--iam-accent-strong);
+  --pf-v5-global--active-color--100: var(--iam-accent);
+  --pf-v5-global--link--Color: var(--iam-accent);
+  --pf-v5-global--link--Color--hover: var(--iam-accent-strong);
+}
+:root.pf-v5-theme-dark {
+  --iam-background: #101615;
+  --iam-ink: #e4ebe8;
+  --iam-accent: #7cc4bd;
+  --iam-accent-strong: #9ad4ce;
+}
+.login-pf body {
+  background: var(--iam-background);
+}
+#kc-header-wrapper {
+  color: var(--iam-ink) !important;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: #1f5f5b;
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: #174a47;
+  --pf-v5-c-button--m-primary--active--BackgroundColor: #174a47;
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: #174a47;
+  --pf-v5-c-button--m-primary--Color: #ffffff;
+}

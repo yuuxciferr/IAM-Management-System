@@ -1,0 +1,80 @@
+{
+	admin off
+	persist_config off
+	skip_install_trust
+	auto_https disable_redirects
+	# Docker publishes this as HTTPS_PORT. Certificate challenges arrive here as well.
+	https_port 8443
+	servers {
+		protocols h1 h2
+	}
+}
+
+(tls) {
+	tls {$TLS_ISSUER}
+}
+
+(common) {
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	encode zstd gzip
+}
+
+# Certificates cover the names; the port is published by Docker.
+https://console.{$IAM_DOMAIN}:8443 {
+	import tls
+	import common
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy same-origin
+	}
+
+	# Called by Keycloak over the internal network only.
+	handle /auth/backchannel-logout {
+		respond 404
+	}
+	@api path /api/* /auth/*
+	handle @api {
+		reverse_proxy api:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		root * /srv/console
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control no-cache
+		@spa {
+			not path /assets/*
+			file {path} /index.html
+		}
+		rewrite @spa {file_match.relative}
+		file_server
+	}
+}
+
+https://auth.{$IAM_DOMAIN}:8443 {
+	import tls
+	import common
+
+	redir / https://console.{$IAM_DOMAIN}:{$HTTPS_PORT}/
+
+	# Only what sign-in needs is public. The admin API and console, the master realm, health and
+	# metrics stay inside the container network.
+	@public path /realms/iam/* /resources/*
+	handle @public {
+		reverse_proxy keycloak:8080
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Sites of the demo profile. Nothing matches when DEMO_DATA is not "true".
+import /etc/caddy/demo/{$DEMO_DATA}.caddy*

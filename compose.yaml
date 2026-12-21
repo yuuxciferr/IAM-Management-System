@@ -1,0 +1,218 @@
+name: iam
+
+x-hardened: &hardened
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-node-app: &node-app
+  <<: *hardened
+  tmpfs: [/tmp]
+  mem_limit: 384m
+
+x-api-environment: &api-environment
+  IAM_DOMAIN: ${IAM_DOMAIN:?run scripts/init.sh first}
+  HTTPS_PORT: ${HTTPS_PORT:-8443}
+  ORGANIZATION: ${ORGANIZATION:-Example Corp}
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+  KEYCLOAK_REALM: iam
+  CONSOLE_REQUIRE_MFA: ${CONSOLE_REQUIRE_MFA:-true}
+  LDAP_URL: ldaps://openldap:1636
+  LDAP_BASE_DN: ${LDAP_BASE_DN:?}
+  LDAP_CA_FILE: /srv/ca/ca.crt
+  DATABASE_HOST: postgres
+
+services:
+  gateway:
+    <<: *hardened
+    build: { context: ., dockerfile: deploy/gateway/Dockerfile }
+    image: iam/gateway
+    environment:
+      IAM_DOMAIN: ${IAM_DOMAIN}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      TLS_ISSUER: ${TLS_ISSUER:-internal}
+      DEMO_DATA: ${DEMO_DATA:-false}
+    ports: ["${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"]
+    volumes: ["gateway-data:/data"]
+    tmpfs: [/config, /tmp]
+    networks: [edge, app]
+    mem_limit: 256m
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *node-app
+    build: { context: ., dockerfile: apps/node.Dockerfile, args: { APP: api } }
+    image: iam/api
+    environment: *api-environment
+    secrets:
+      [iam_app_db_password, ldap_console_password, oidc_console_secret, oidc_service_secret, session_key]
+    volumes: ["directory-ca:/srv/ca:ro"]
+    networks: [app, data, directory]
+    depends_on:
+      provision: { condition: service_completed_successfully }
+
+  # One-shot jobs. Both are idempotent and run on every "up", so upgrades apply themselves.
+  migrate:
+    <<: *node-app
+    restart: "no"
+    image: iam/api
+    build: { context: ., dockerfile: apps/node.Dockerfile, args: { APP: api } }
+    command: ["node", "migrate.mjs"]
+    environment: *api-environment
+    secrets: [iam_owner_db_password]
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  provision:
+    <<: *node-app
+    restart: "no"
+    image: iam/api
+    build: { context: ., dockerfile: apps/node.Dockerfile, args: { APP: api } }
+    command: ["node", "provision.mjs"]
+    environment:
+      <<: *api-environment
+      DEMO_DATA: ${DEMO_DATA:-false}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:?}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    secrets:
+      - keycloak_bootstrap_secret
+      - ldap_keycloak_password
+      - oidc_console_secret
+      - oidc_service_secret
+      - oidc_expenses_secret
+      - platform_admin_password
+    networks: [app]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
+      openldap: { condition: service_healthy }
+
+  keycloak:
+    <<: *hardened
+    # Quarkus writes its launch configuration next to the installation at start-up.
+    read_only: false
+    build: deploy/keycloak
+    image: iam/keycloak
+    environment:
+      KC_HOSTNAME: https://auth.${IAM_DOMAIN}:${HTTPS_PORT:-8443}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_BOOTSTRAP_ADMIN_CLIENT_ID: bootstrap-provisioner
+      KC_TRUSTSTORE_PATHS: /srv/ca/ca.crt
+      KC_CACHE: local
+      KC_LOG_CONSOLE_OUTPUT: json
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx768m
+    secrets: [keycloak_db_password, keycloak_bootstrap_secret]
+    volumes: ["directory-ca:/srv/ca:ro"]
+    networks: [app, data, directory]
+    mem_limit: 1280m
+    stop_grace_period: 30s
+    depends_on:
+      postgres: { condition: service_healthy }
+      openldap: { condition: service_healthy }
+
+  openldap:
+    <<: *hardened
+    build: deploy/openldap
+    image: iam/openldap
+    hostname: openldap
+    environment:
+      LDAP_BASE_DN: ${LDAP_BASE_DN}
+      LDAP_ORGANIZATION: ${ORGANIZATION:-Example Corp}
+      LDAP_SEED_DEMO: ${DEMO_DATA:-false}
+    secrets: [ldap_admin_password, ldap_keycloak_password, ldap_console_password, demo_user_password]
+    volumes: ["directory-data:/srv/ldap", "directory-ca:/srv/ca"]
+    tmpfs: [/tmp, "/run/slapd:uid=100,gid=101"]
+    networks: [directory]
+    mem_limit: 512m
+
+  postgres:
+    <<: *hardened
+    image: postgres:18.7-alpine
+    # The official entrypoint prepares the data directory as root, then drops to "postgres".
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    secrets: [postgres_password, keycloak_db_password, iam_owner_db_password, iam_app_db_password]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./deploy/postgres/10-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    tmpfs: [/tmp, /run/postgresql]
+    networks: [data]
+    shm_size: 128m
+    mem_limit: 768m
+    healthcheck:
+      # TCP on purpose: the temporary server used during initialisation listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  expenses:
+    <<: *node-app
+    profiles: [demo]
+    build: { context: ., dockerfile: apps/node.Dockerfile, args: { APP: expenses } }
+    image: iam/expenses
+    environment:
+      IAM_DOMAIN: ${IAM_DOMAIN}
+      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_REALM: iam
+    secrets: [oidc_expenses_secret]
+    networks: [app]
+    depends_on:
+      provision: { condition: service_completed_successfully }
+
+  mailpit:
+    <<: *hardened
+    profiles: [demo]
+    image: ghcr.io/axllent/mailpit:v1.27
+    user: "1000:1000"
+    tmpfs: [/tmp]
+    networks: [app]
+    mem_limit: 128m
+
+networks:
+  edge:
+  app:
+  # No route to the outside. Only the services that need them are attached.
+  data: { internal: true }
+  directory: { internal: true }
+
+volumes:
+  postgres-data:
+  directory-data:
+  directory-ca:
+  gateway-data:
+
+secrets:
+  postgres_password: { file: ./secrets/postgres_password }
+  keycloak_db_password: { file: ./secrets/keycloak_db_password }
+  iam_owner_db_password: { file: ./secrets/iam_owner_db_password }
+  iam_app_db_password: { file: ./secrets/iam_app_db_password }
+  keycloak_bootstrap_secret: { file: ./secrets/keycloak_bootstrap_secret }
+  ldap_admin_password: { file: ./secrets/ldap_admin_password }
+  ldap_keycloak_password: { file: ./secrets/ldap_keycloak_password }
+  ldap_console_password: { file: ./secrets/ldap_console_password }
+  oidc_console_secret: { file: ./secrets/oidc_console_secret }
+  oidc_service_secret: { file: ./secrets/oidc_service_secret }
+  oidc_expenses_secret: { file: ./secrets/oidc_expenses_secret }
+  session_key: { file: ./secrets/session_key }
+  platform_admin_password: { file: ./secrets/platform_admin_password }
+  demo_user_password: { file: ./secrets/demo_user_password }

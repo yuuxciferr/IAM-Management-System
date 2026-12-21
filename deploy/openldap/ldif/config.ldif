@@ -1,0 +1,113 @@
+dn: cn=config
+objectClass: olcGlobal
+cn: config
+olcPidFile: /run/slapd/slapd.pid
+olcTLSCACertificateFile: /srv/ca/ca.crt
+olcTLSCertificateFile: /srv/ldap/tls/server.crt
+olcTLSCertificateKeyFile: /srv/ldap/tls/server.key
+olcTLSProtocolMin: 3.3
+# Nothing travels unencrypted. Anonymous clients can only read the root DSE (see olcAccess).
+olcLocalSSF: 256
+olcSecurity: ssf=128
+olcIdleTimeout: 600
+
+dn: cn=module{0},cn=config
+objectClass: olcModuleList
+cn: module{0}
+olcModulePath: /usr/lib/ldap
+olcModuleLoad: back_mdb
+olcModuleLoad: argon2
+olcModuleLoad: ppolicy
+olcModuleLoad: refint
+olcModuleLoad: unique
+
+dn: cn=schema,cn=config
+objectClass: olcSchemaConfig
+cn: schema
+
+include: file:///etc/ldap/schema/core.ldif
+include: file:///etc/ldap/schema/cosine.ldif
+include: file:///etc/ldap/schema/inetorgperson.ldif
+
+dn: olcDatabase={-1}frontend,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcFrontendConfig
+olcDatabase: {-1}frontend
+olcPasswordHash: {ARGON2}
+olcSizeLimit: 1000
+olcAccess: to dn.base="" by * read
+olcAccess: to dn.base="cn=Subschema" by users read by * none
+olcAccess: to * by * none
+
+dn: olcDatabase={0}config,cn=config
+objectClass: olcDatabaseConfig
+olcDatabase: {0}config
+olcAccess: to * by * none
+
+dn: olcDatabase={1}mdb,cn=config
+objectClass: olcDatabaseConfig
+objectClass: olcMdbConfig
+olcDatabase: {1}mdb
+olcDbDirectory: /srv/ldap/data
+olcDbMaxSize: 1073741824
+olcSuffix: ${LDAP_BASE_DN}
+olcRootDN: cn=admin,${LDAP_BASE_DN}
+olcRootPW: ${ADMIN_HASH}
+olcDbIndex: objectClass eq
+olcDbIndex: entryUUID,entryCSN eq
+olcDbIndex: uid,mail eq,sub
+olcDbIndex: cn,sn,givenName eq,sub
+olcDbIndex: member eq
+olcDbIndex: modifyTimestamp,createTimestamp eq
+olcLimits: dn.subtree="ou=services,${LDAP_BASE_DN}" size=unlimited time=60
+# Least privilege per consumer. Keycloak provisions people and group membership. The console
+# owns the group structure and may lock an account, but can neither read nor set passwords.
+olcAccess: {0}to attrs=userPassword
+  by dn.exact="cn=keycloak,ou=services,${LDAP_BASE_DN}" write
+  by self =xw
+  by anonymous auth
+  by * none
+olcAccess: {1}to dn.subtree="ou=people,${LDAP_BASE_DN}" attrs=pwdAccountLockedTime
+  by dn.exact="cn=console,ou=services,${LDAP_BASE_DN}" write
+  by dn.exact="cn=keycloak,ou=services,${LDAP_BASE_DN}" read
+  by * none
+olcAccess: {2}to dn.subtree="ou=people,${LDAP_BASE_DN}"
+  by dn.exact="cn=keycloak,ou=services,${LDAP_BASE_DN}" write
+  by dn.exact="cn=console,ou=services,${LDAP_BASE_DN}" read
+  by self read
+  by * none
+olcAccess: {3}to dn.subtree="ou=groups,${LDAP_BASE_DN}" attrs=member
+  by dn.exact="cn=keycloak,ou=services,${LDAP_BASE_DN}" write
+  by dn.exact="cn=console,ou=services,${LDAP_BASE_DN}" write
+  by * none
+olcAccess: {4}to dn.subtree="ou=groups,${LDAP_BASE_DN}"
+  by dn.exact="cn=keycloak,ou=services,${LDAP_BASE_DN}" read
+  by dn.exact="cn=console,ou=services,${LDAP_BASE_DN}" write
+  by * none
+olcAccess: {5}to dn.base="${LDAP_BASE_DN}"
+  by dn.children="ou=services,${LDAP_BASE_DN}" read
+  by * none
+olcAccess: {6}to * by * none
+
+dn: olcOverlay={0}ppolicy,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcPPolicyConfig
+olcOverlay: {0}ppolicy
+olcPPolicyDefault: cn=default,ou=policies,${LDAP_BASE_DN}
+olcPPolicyHashCleartext: TRUE
+
+# Removing a person or a group also removes the references other groups hold to it.
+dn: olcOverlay={1}refint,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcRefintConfig
+olcOverlay: {1}refint
+olcRefintAttribute: member
+olcRefintNothing: cn=empty-membership-placeholder
+
+dn: olcOverlay={2}unique,olcDatabase={1}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcUniqueConfig
+olcOverlay: {2}unique
+olcUniqueURI: ldap:///ou=people,${LDAP_BASE_DN}?uid?sub
+olcUniqueURI: ldap:///ou=people,${LDAP_BASE_DN}?mail?sub
+olcUniqueURI: ldap:///ou=groups,${LDAP_BASE_DN}?cn?sub
